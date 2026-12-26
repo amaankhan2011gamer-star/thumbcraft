@@ -16,6 +16,10 @@ export interface PricingPlan {
 // Keep false until you connect a real backend payment provider (e.g., Stripe Checkout + webhook).
 export const PAYMENTS_CONNECTED = false;
 
+export function formatPlanPrice(price: number): string {
+  return Number.isInteger(price) ? `$${price}` : `$${price.toFixed(2)}`;
+}
+
 export const FREE_TIER_LIMITS = {
   conceptsPerMonth: 15,
   exportsPerMonth: 25,
@@ -44,8 +48,8 @@ export const PRICING_PLANS: PricingPlan[] = [
     id: 'pro',
     name: 'Creator Pro',
     audience: 'For active YouTube channels',
-    monthlyPrice: 19,
-    annualPrice: 15,
+    monthlyPrice: 2.99,
+    annualPrice: 2.99,
     conceptsPerMonth: 'Unlimited',
     exportsPerMonth: 'Unlimited',
     maxResolution: '4K Export Ready',

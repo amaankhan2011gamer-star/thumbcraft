@@ -5,6 +5,7 @@ import {
   FREE_TIER_LIMITS,
   PAYMENTS_CONNECTED,
   PRICING_PLANS,
+  formatPlanPrice,
   type PricingPlan,
 } from '../config/plans';
 import type { UsageState } from '../types';
@@ -22,7 +23,7 @@ export function PricingView({
   onResetUsage,
   onOpenAiGuide,
 }: PricingViewProps) {
-  const [billing, setBilling] = useState<'monthly' | 'annual'>('annual');
+  const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
 
   const conceptPct = Math.min(
@@ -63,7 +64,7 @@ export function PricingView({
               billing === 'annual' ? 'bg-violet-600 text-white' : 'text-[#9E9EBA] hover:text-white'
             }`}
           >
-            Annual (save 20%)
+            Annual
           </button>
         </div>
       </div>
@@ -130,12 +131,16 @@ export function PricingView({
               <div>
                 <h2 className="font-display text-xl font-bold text-white">{plan.name}</h2>
                 <p className="mt-1 text-xs text-[#9595B2]">{plan.audience}</p>
-                <div className="mt-5 flex items-baseline gap-1">
+                <div className="mt-5 flex items-baseline gap-1.5">
                   <span className="font-mono text-4xl font-semibold text-white tabular-nums">
-                    ${price}
+                    {formatPlanPrice(price)}
                   </span>
                   <span className="text-xs text-[#8D8DA8]">
-                    {price === 0 ? '/ month' : billing === 'annual' ? '/ mo billed annually' : '/ month'}
+                    {price === 0
+                      ? 'USD / month'
+                      : billing === 'annual' && plan.annualPrice < plan.monthlyPrice
+                        ? 'USD / month, billed annually'
+                        : 'USD / month'}
                   </span>
                 </div>
 
@@ -235,7 +240,17 @@ export function PricingView({
               </button>
             </div>
 
-            <p className="mt-4 text-sm leading-relaxed text-[#C4C4DC]">
+            <p className="mt-3 text-xs font-medium text-violet-300 tabular-nums">
+              {selectedPlan.name} ·{' '}
+              {formatPlanPrice(
+                billing === 'annual' ? selectedPlan.annualPrice : selectedPlan.monthlyPrice
+              )}{' '}
+              {billing === 'annual' && selectedPlan.annualPrice < selectedPlan.monthlyPrice
+                ? 'USD / month, billed annually'
+                : 'USD / month'}
+            </p>
+
+            <p className="mt-3 text-sm leading-relaxed text-[#C4C4DC]">
               {PAYMENTS_CONNECTED
                 ? 'Redirecting to checkout...'
                 : 'No payment provider is connected in this static GitHub Pages build, so you will not be charged and no card details are collected.'}
