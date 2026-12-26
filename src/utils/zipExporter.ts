@@ -2,11 +2,15 @@ import JSZip from 'jszip';
 import { STUDIO_TEMPLATES } from '../data/templates';
 import gitignoreRaw from '../../.gitignore?raw';
 import deployWorkflowRaw from '../../.github/workflows/deploy.yml?raw';
+import backendPackageRaw from '../../backend/package.json?raw';
+import backendEnvExampleRaw from '../../backend/.env.example?raw';
+import backendServerRaw from '../../backend/server.mjs?raw';
+import backendReadmeRaw from '../../backend/README.md?raw';
 import selfRaw from './zipExporter.ts?raw';
 
 /**
- * Bundles the complete static ThumbCraft project directly in the browser using
- * Vite `?raw` module imports for source/config files and binary fetches for the
+ * Bundles the complete static ThumbCraft project (plus optional backend/) directly
+ * in the browser using Vite `?raw` module imports and binary fetches for the
  * bundled template images. Works identically on GitHub Pages without a backend.
  */
 const TEXT_FILE_LOADERS = import.meta.glob<string>(
@@ -33,9 +37,13 @@ export async function buildSourceProjectZip(): Promise<Blob> {
     throw new Error('Could not initialize ZIP archive.');
   }
 
-  // 1. Add dotfiles and this exporter module explicitly (globs skip dotfiles & self)
+  // 1. Add dotfiles, backend package files, and this exporter module explicitly
   root.file('.gitignore', gitignoreRaw);
   root.file('.github/workflows/deploy.yml', deployWorkflowRaw);
+  root.file('backend/package.json', backendPackageRaw);
+  root.file('backend/.env.example', backendEnvExampleRaw);
+  root.file('backend/server.mjs', backendServerRaw);
+  root.file('backend/README.md', backendReadmeRaw);
   root.file('src/utils/zipExporter.ts', selfRaw);
 
   // 2. Add all remaining source and configuration files verbatim

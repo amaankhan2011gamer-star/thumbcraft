@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Copy, Download, FolderOpen, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Copy, Download, FolderOpen, Plus, Search, Trash2, XCircle } from 'lucide-react';
 import { ALL_STYLES } from '../data/templates';
+import { formatRelativeDate } from '../utils/analytics';
 import { generateThumbnailDataUrl } from '../utils/canvasRenderer';
 import { sanitizeFilename } from '../utils/canvasMath';
-import type { ThumbnailProject, ThumbnailStyle } from '../types';
+import type { GenerationHistoryEntry, ThumbnailProject, ThumbnailStyle } from '../types';
 
 interface ProjectsViewProps {
   projects: ThumbnailProject[];
+  history: GenerationHistoryEntry[];
+  onClearHistory: () => void;
   onOpenProject: (project: ThumbnailProject) => void;
   onDuplicateProject: (project: ThumbnailProject) => void;
   onDeleteProject: (id: string) => void;
@@ -16,15 +19,19 @@ interface ProjectsViewProps {
 
 export function ProjectsView({
   projects,
+  history,
+  onClearHistory,
   onOpenProject,
   onDuplicateProject,
   onDeleteProject,
   onCreateNew,
   onNotify,
 }: ProjectsViewProps) {
+  const [activeTab, setActiveTab] = useState<'projects' | 'history'>('projects');
   const [query, setQuery] = useState('');
   const [filterStyle, setFilterStyle] = useState<'All' | ThumbnailStyle>('All');
   const [sortBy, setSortBy] = useState<'newest' | 'title'>('newest');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -59,20 +66,143 @@ export function ProjectsView({
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 animate-fade-up">
       <div className="flex flex-col gap-4 border-b border-[#1D1D2E] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold text-white">Saved Projects</h1>
+          <h1 className="font-display text-3xl font-bold text-white">
+            {activeTab === 'projects' ? 'Saved Projects' : 'Generation History'}
+          </h1>
           <p className="mt-1.5 text-sm text-[#9C9CB8]">
-            Stored locally in your browser via localStorage so your drafts persist across refreshes.
+            {activeTab === 'projects'
+              ? 'Stored locally in your browser via localStorage so your drafts persist across refreshes.'
+              : 'Recorded concept runs and thumbnail exports from this browser (and synced account when signed in).'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onCreateNew}
-          className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer hover:from-violet-500 hover:to-blue-500"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" /> New Thumbnail
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-xl border border-[#24243B] bg-[#10101B] p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('projects')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === 'projects' ? 'bg-violet-600 text-white' : 'text-[#9E9EBA] hover:text-white'
+              }`}
+            >
+              Projects ({projects.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === 'history' ? 'bg-violet-600 text-white' : 'text-[#9E9EBA] hover:text-white'
+              }`}
+            >
+              History ({history.length})
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onCreateNew}
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer hover:from-violet-500 hover:to-blue-500"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" /> New Thumbnail
+          </button>
+        </div>
       </div>
 
+      {activeTab === 'history' ? (
+        <div className="mt-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {(['all', 'success', 'failed'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`min-h-[36px] rounded-lg px-3 text-xs font-medium capitalize cursor-pointer transition-colors ${
+                    statusFilter === st
+                      ? 'bg-violet-600 text-white'
+                      : 'border border-[#24243B] bg-[#10101B] text-[#9E9EBA] hover:text-white'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            {history.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearHistory}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2B2B44] bg-[#10101B] px-3 py-2 text-xs font-medium text-[#E4E4F2] hover:border-red-500/50 hover:text-red-200 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear Local History
+              </button>
+            )}
+          </div>
+
+          {(() => {
+            const visibleHistory = history.filter((item) =>
+              statusFilter === 'all' ? true : item.status === statusFilter
+            );
+            if (visibleHistory.length === 0) {
+              return (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-[#202033] bg-[#0F0F1A] px-6 py-16 text-center">
+                  <Clock className="h-8 w-8 text-violet-400" aria-hidden="true" />
+                  <h2 className="mt-4 font-display text-xl font-bold text-white">
+                    No generation history yet
+                  </h2>
+                  <p className="mt-2 max-w-md text-sm text-[#9595B2]">
+                    Generate concept blueprints or export a thumbnail to build your activity log.
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <div className="overflow-x-auto rounded-xl border border-[#202033] bg-[#10101B]">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#202033] text-[#8D8DA8]">
+                      <th className="px-4 py-3 font-medium">Prompt / Title</th>
+                      <th className="px-4 py-3 font-medium">Style</th>
+                      <th className="px-4 py-3 font-medium">Ratio</th>
+                      <th className="px-4 py-3 font-medium">Source</th>
+                      <th className="px-4 py-3 font-medium">Outcome</th>
+                      <th className="px-4 py-3 font-medium text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1A1A2B]">
+                    {visibleHistory.map((item) => (
+                      <tr key={item.id}>
+                        <td className="max-w-xs truncate px-4 py-3 font-medium text-white">
+                          {item.prompt || 'Untitled thumbnail'}
+                        </td>
+                        <td className="px-4 py-3 text-[#C4C4DC]">{item.style}</td>
+                        <td className="px-4 py-3 tabular-nums text-[#A2A2BC]">{item.aspectRatio}</td>
+                        <td className="px-4 py-3 capitalize text-[#A2A2BC]">{item.source}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium ${
+                              item.status === 'success' ? 'text-indigo-300' : 'text-rose-300'
+                            }`}
+                          >
+                            {item.status === 'success' ? (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5" />
+                            )}
+                            {item.status === 'success' ? 'Succeeded' : 'Failed'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-[#8D8DA8]">
+                          {formatRelativeDate(item.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+        </div>
+      ) : (
+      <>
       {/* Filter & sort bar */}
       <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -253,6 +383,8 @@ export function ProjectsView({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

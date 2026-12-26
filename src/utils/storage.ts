@@ -1,4 +1,10 @@
-import type { OptionalAiEndpointConfig, ThumbnailProject, UsageState } from '../types';
+import type {
+  GenerationHistoryEntry,
+  OptionalAiEndpointConfig,
+  ThumbnailProject,
+  UsageState,
+} from '../types';
+import { isAllowedBackendUrl, normalizeBackendUrl } from './analytics';
 import { createFreshUsage, formatMonthKey } from './canvasMath';
 import {
   STUDIO_TEMPLATES,
@@ -10,7 +16,10 @@ const PROJECTS_KEY = 'thumbcraft_projects_v2';
 const SEEDED_KEY = 'thumbcraft_seeded_v2';
 const USAGE_KEY = 'thumbcraft_usage_v2';
 const AI_ENDPOINT_KEY = 'thumbcraft_ai_endpoint_v1';
+const HISTORY_KEY = 'thumbcraft_history_v1';
+const BACKEND_URL_KEY = 'thumbcraft_backend_url_v1';
 const MAX_STORED_PROJECTS = 24;
+const MAX_HISTORY_ENTRIES = 100;
 
 function buildSeedProjects(): ThumbnailProject[] {
   const now = Date.now();
@@ -139,3 +148,70 @@ export function saveAiEndpointConfig(config: OptionalAiEndpointConfig): void {
     // Ignore storage quota errors
   }
 }
+
+export function loadGenerationHistory(): GenerationHistoryEntry[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as GenerationHistoryEntry[])
+      .filter((e) => e && typeof e.id === 'string' && typeof e.createdAt === 'number')
+      .slice(0, MAX_HISTORY_ENTRIES);
+  } catch {
+    return [];
+  }
+}
+
+export function appendGenerationHistory(
+  entry: GenerationHistoryEntry
+): GenerationHistoryEntry[] {
+  const existing = loadGenerationHistory();
+  const next = [entry, ...existing].slice(0, MAX_HISTORY_ENTRIES);
+  try {
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function clearGenerationHistory(): void {
+  try {
+    window.localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Persists only the optional backend server base URL (HTTPS or localhost).
+ * Auth tokens, user roles, and administrator permissions are NEVER stored in localStorage.
+ */
+export function loadBackendUrl(): string {
+  try {
+    const raw = window.localStorage.getItem(BACKEND_URL_KEY) ?? '';
+    const cleaned = normalizeBackendUrl(raw);
+    return isAllowedBackendUrl(cleaned) ? cleaned : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveBackendUrl(rawUrl: string): string {
+  const cleaned = normalizeBackendUrl(rawUrl);
+  try {
+    if (!cleaned) {
+      window.localStorage.removeItem(BACKEND_URL_KEY);
+      return '';
+    }
+    if (!isAllowedBackendUrl(cleaned)) {
+      return loadBackendUrl();
+    }
+    window.localStorage.setItem(BACKEND_URL_KEY, cleaned);
+    return cleaned;
+  } catch {
+    return '';
+  }
+}
+

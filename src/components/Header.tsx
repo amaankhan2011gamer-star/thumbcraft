@@ -7,6 +7,7 @@ interface HeaderProps {
   onNavigate: (view: AppView) => void;
   onDownloadSource: () => void;
   downloadingZip: boolean;
+  signedInName?: string | null;
 }
 
 const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
@@ -14,6 +15,7 @@ const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
   { id: 'editor', label: 'Editor' },
   { id: 'projects', label: 'Projects' },
   { id: 'pricing', label: 'Pricing' },
+  { id: 'admin', label: 'Admin' },
 ];
 
 export function Header({
@@ -21,6 +23,7 @@ export function Header({
   onNavigate,
   onDownloadSource,
   downloadingZip,
+  signedInName,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -44,7 +47,7 @@ export function Header({
           Thumb<span className="bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent">Craft</span>
         </a>
 
-        {/* Zone 2: 4 clean single-line text nav links */}
+        {/* Zone 2: 5 clean single-line text nav links */}
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm font-medium">
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
@@ -109,6 +112,34 @@ export function Header({
         >
           <div className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
+              const isActive = activeView === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#/${item.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav(item.id);
+                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-violet-600/20 text-white'
+                      : 'text-[#A0A0BB] hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+            <div className="my-2 border-t border-[#1E1E30]" />
+            {(
+              [
+                { id: 'login', label: signedInName ? `Account (${signedInName})` : 'Sign In' },
+                { id: 'contact', label: 'Contact' },
+                { id: 'privacy', label: 'Privacy Policy' },
+              ] as Array<{ id: AppView; label: string }>
+            ).map((item) => {
               const isActive = activeView === item.id;
               return (
                 <a

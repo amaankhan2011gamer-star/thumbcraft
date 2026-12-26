@@ -23,6 +23,7 @@ import { generateLocalConcepts } from '../utils/conceptEngine';
 import type {
   AspectRatio,
   ConceptVariation,
+  GenerationHistoryEntry,
   ThumbnailStyle,
   UsageState,
 } from '../types';
@@ -31,6 +32,7 @@ interface CreateViewProps {
   usage: UsageState;
   aiEndpointUrl: string;
   onConceptConsumed: () => void;
+  onRecordGeneration?: (entry: Omit<GenerationHistoryEntry, 'id' | 'createdAt'>) => void;
   onOpenTemplate: (template: StudioTemplate, ratio: AspectRatio) => void;
   onOpenConcept: (
     concept: ConceptVariation,
@@ -59,6 +61,7 @@ export function CreateView({
   usage,
   aiEndpointUrl,
   onConceptConsumed,
+  onRecordGeneration,
   onOpenTemplate,
   onOpenConcept,
   onGoPricing,
@@ -154,6 +157,13 @@ export function CreateView({
         setConcepts(data.concepts);
         setSourceMode('proxy');
         onConceptConsumed();
+        onRecordGeneration?.({
+          prompt: trimmed,
+          style,
+          aspectRatio,
+          status: 'success',
+          source: 'proxy',
+        });
         return;
       }
 
@@ -163,8 +173,22 @@ export function CreateView({
       setConcepts(generated);
       setSourceMode('local');
       onConceptConsumed();
+      onRecordGeneration?.({
+        prompt: trimmed,
+        style,
+        aspectRatio,
+        status: 'success',
+        source: 'local',
+      });
     } catch {
       // Gracefully fall back to built-in concept blueprints while informing the user
+      onRecordGeneration?.({
+        prompt: trimmed,
+        style,
+        aspectRatio,
+        status: 'failed',
+        source: 'proxy',
+      });
       const fallback = generateLocalConcepts(trimmed, style, aspectRatio);
       setConcepts(fallback);
       setSourceMode('local');

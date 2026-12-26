@@ -8,7 +8,15 @@ export type ThumbnailStyle =
 
 export type AspectRatio = '16:9' | '1:1' | '9:16';
 
-export type AppView = 'create' | 'editor' | 'projects' | 'pricing';
+export type AppView =
+  | 'create'
+  | 'editor'
+  | 'projects'
+  | 'pricing'
+  | 'admin'
+  | 'login'
+  | 'contact'
+  | 'privacy';
 
 export type EditorFont =
   | 'Bricolage Grotesque'
@@ -108,4 +116,85 @@ export interface UsageState {
 
 export interface OptionalAiEndpointConfig {
   endpointUrl: string; // Optional user-hosted HTTPS proxy (never an API key)
+}
+
+export interface GenerationHistoryEntry {
+  id: string;
+  prompt: string;
+  style: ThumbnailStyle;
+  aspectRatio: AspectRatio;
+  status: 'success' | 'failed';
+  source: 'local' | 'proxy' | 'export';
+  createdAt: number;
+}
+
+export type UserRole = 'user' | 'admin';
+export type UserStatus = 'active' | 'suspended';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export interface BackendHealth {
+  ok: boolean;
+  setupRequired: boolean;
+  authConfigured: boolean;
+  aiConfigured: boolean;
+}
+
+export interface UsageBucket {
+  label: string;
+  key: string;
+  total: number;
+  success: number;
+  failed: number;
+}
+
+export interface StyleStat {
+  style: ThumbnailStyle | string;
+  count: number;
+  sharePct: number;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  createdAt: string;
+  lastLoginAt?: string;
+  generationCount: number;
+}
+
+export interface ContactMessageRecord {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  activeUsers: number;
+  suspendedUsers: number;
+  adminCount: number;
+  totalGenerations: number;
+  successfulGenerations: number;
+  failedGenerations: number;
+  successRate: number;
+  daily: UsageBucket[];
+  weekly: UsageBucket[];
+  monthly: UsageBucket[];
+  popularStyles: StyleStat[];
+  recentRegistrations: AdminUserRecord[];
+  contactCount: number;
 }

@@ -9,7 +9,7 @@
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/canvasMath.test.ts src/utils/conceptEngine.test.ts"
+    "test": "tsx --test src/utils/canvasMath.test.ts src/utils/conceptEngine.test.ts src/utils/analytics.test.ts"
   },
   "dependencies": {
     "jszip": "^3.10.2",
