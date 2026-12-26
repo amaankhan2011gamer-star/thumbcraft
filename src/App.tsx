@@ -22,22 +22,22 @@ import {
   logGenerationRequest,
   logoutRequest,
 } from './utils/backendClient';
+import { resolveBackendUrl } from './utils/analytics';
 import {
   appendGenerationHistory,
   clearGenerationHistory,
   deleteProjectById,
   loadAiEndpointConfig,
-  loadBackendUrl,
+  loadBackendUrlOverride,
   loadGenerationHistory,
   loadProjects,
   loadUsage,
   resetUsage,
   saveAiEndpointConfig,
-  saveBackendUrl,
+  saveBackendUrlOverride,
   saveUsage,
   upsertProject,
 } from './utils/storage';
-import { downloadSourceProjectZip } from './utils/zipExporter';
 import type {
   AppView,
   AspectRatio,
@@ -89,13 +89,17 @@ export function App() {
     () => loadAiEndpointConfig().endpointUrl
   );
 
-  // Backend base URL only (HTTPS/localhost). Auth token and role NEVER enter localStorage.
-  const [backendUrl, setBackendUrl] = useState<string>(() => loadBackendUrl());
+  // Optional dev backend override only (HTTPS/localhost). Auth token and role NEVER enter localStorage.
+  const [backendOverride, setBackendOverride] = useState<string>(() => loadBackendUrlOverride());
+  const backendUrl = useMemo(
+    () => resolveBackendUrl(backendOverride, import.meta.env.VITE_BACKEND_URL),
+    [backendOverride]
+  );
+  const isDefaultBackend = !backendOverride;
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
 
   const [showAiGuide, setShowAiGuide] = useState(false);
-  const [downloadingZip, setDownloadingZip] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Sync view with URL hash so refresh & browser back/forward always work on GitHub Pages
@@ -158,15 +162,23 @@ export function App() {
     setToast({ message, tone });
   };
 
-  const handleSaveBackendUrl = useCallback((url: string) => {
-    const saved = saveBackendUrl(url);
-    setBackendUrl(saved);
-    if (!saved) {
-      setSessionToken(null);
-      setCurrentUser(null);
-      setRemoteHistory([]);
-    }
-  }, []);
+  const handleSaveBackendUrl = useCallback(
+    (url: string) => {
+      const savedOverride = saveBackendUrlOverride(url);
+      const nextResolved = resolveBackendUrl(savedOverride, import.meta.env.VITE_BACKEND_URL);
+      setBackendOverride(savedOverride);
+      if (nextResolved !== backendUrl) {
+        setSessionToken(null);
+        setCurrentUser(null);
+        setRemoteHistory([]);
+      }
+    },
+    [backendUrl]
+  );
+
+  const handleResetBackendUrl = useCallback(() => {
+    handleSaveBackendUrl('');
+  }, [handleSaveBackendUrl]);
 
   const handleAuthSuccess = useCallback((token: string, user: AuthUser) => {
     setSessionToken(token);
@@ -288,25 +300,11 @@ export function App() {
     notify(url ? 'Saved custom AI proxy endpoint.' : 'Switched to built-in concept generator.');
   };
 
-  const handleDownloadSource = async () => {
-    setDownloadingZip(true);
-    try {
-      await downloadSourceProjectZip();
-      notify('Downloaded thumbcraft-github-pages.zip (frontend + optional backend).');
-    } catch {
-      notify('Could not package the ZIP archive in this browser.', 'error');
-    } finally {
-      setDownloadingZip(false);
-    }
-  };
-
   return (
     <div className="flex min-h-screen flex-col bg-[#09090F] text-[#F4F4FA]">
       <Header
         activeView={view}
         onNavigate={navigate}
-        onDownloadSource={handleDownloadSource}
-        downloadingZip={downloadingZip}
         signedInName={currentUser?.name ?? null}
       />
 
@@ -359,12 +357,16 @@ export function App() {
         {view === 'admin' && (
           <AdminDashboardView
             backendUrl={backendUrl}
+            isDefaultBackend={isDefaultBackend}
             onSaveBackendUrl={handleSaveBackendUrl}
+            onResetBackendUrl={handleResetBackendUrl}
             sessionToken={sessionToken}
             currentUser={currentUser}
             onAuthSuccess={handleAuthSuccess}
             onLogout={handleLogout}
             onNavigate={(target) => navigate(target)}
+            projects={projects}
+            history={combinedHistory}
           />
         )}
         {view === 'login' && (
@@ -390,7 +392,6 @@ export function App() {
       <Footer
         onNavigate={navigate}
         onOpenAiGuide={() => setShowAiGuide(true)}
-        onDownloadSource={handleDownloadSource}
         signedInName={currentUser?.name ?? null}
       />
 

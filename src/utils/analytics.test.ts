@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_BACKEND_URL,
   computeSuccessRate,
   getPeakBucketTotal,
   isAllowedBackendUrl,
   normalizeBackendUrl,
+  resolveBackendUrl,
   summarizeStyleCounts,
 } from './analytics';
 
@@ -22,6 +24,27 @@ describe('ThumbCraft analytics helpers', () => {
     assert.equal(isAllowedBackendUrl('http://insecure-host.com'), false);
     assert.equal(isAllowedBackendUrl('javascript:alert(1)'), false);
     assert.equal(normalizeBackendUrl('https://api.example.com///'), 'https://api.example.com');
+  });
+
+  it('resolves default hosted backend URL with safe dev override precedence', () => {
+    assert.equal(DEFAULT_BACKEND_URL, 'https://thumbcraft-s17f.onrender.com');
+    assert.equal(resolveBackendUrl('', ''), 'https://thumbcraft-s17f.onrender.com');
+    assert.equal(
+      resolveBackendUrl('', 'https://staging.example.com/'),
+      'https://staging.example.com'
+    );
+    assert.equal(
+      resolveBackendUrl('http://localhost:4000/', 'https://staging.example.com/'),
+      'http://localhost:4000'
+    );
+    assert.equal(
+      resolveBackendUrl('http://insecure.example.com', ''),
+      'https://thumbcraft-s17f.onrender.com'
+    );
+    assert.equal(
+      resolveBackendUrl('javascript:alert(1)', 'http://bad.example.com'),
+      'https://thumbcraft-s17f.onrender.com'
+    );
   });
 
   it('calculates peak bucket height with safe minimum of 1', () => {

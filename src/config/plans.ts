@@ -36,7 +36,7 @@ export const PRICING_PLANS: PricingPlan[] = [
       'Smart client-side concept blueprints (no API key)',
       'Full layered canvas editor & custom photo uploads',
       'All 6 creator styles & bundled studio backgrounds',
-      'PNG/JPG exports & full GitHub Pages ZIP download',
+      'PNG/JPG exports & browser project saving',
     ],
     ctaLabel: 'Start Designing',
   },
@@ -90,7 +90,7 @@ export const COMPARISON_ROWS: Array<{
   { feature: 'Aspect ratios', free: '16:9 · 1:1 · 9:16', pro: '16:9 · 1:1 · 9:16', team: '16:9 · 1:1 · 9:16' },
   { feature: 'Layered canvas editor', free: 'Included', pro: 'Included', team: 'Included' },
   { feature: 'Custom image upload', free: 'Up to 6 MB', pro: 'Up to 10 MB', team: 'Up to 10 MB' },
-  { feature: 'GitHub Pages source ZIP', free: 'Included', pro: 'Included', team: 'Included' },
+  { feature: 'Saved browser projects', free: 'Included', pro: 'Included', team: 'Included' },
   { feature: 'Team seats', free: '1 seat', pro: '1 seat', team: '5 seats' },
   { feature: 'Billing status', free: 'No card needed', pro: 'Stripe-ready', team: 'Stripe-ready' },
 ];

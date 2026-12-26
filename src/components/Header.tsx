@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Download, Loader2, Menu, X } from 'lucide-react';
+import { LogIn, Menu, User, X } from 'lucide-react';
 import type { AppView } from '../types';
 
 interface HeaderProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
-  onDownloadSource: () => void;
-  downloadingZip: boolean;
   signedInName?: string | null;
 }
 
@@ -21,8 +19,6 @@ const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
 export function Header({
   activeView,
   onNavigate,
-  onDownloadSource,
-  downloadingZip,
   signedInName,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -75,22 +71,25 @@ export function Header({
 
         {/* Zone 3: 1 primary action */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onDownloadSource}
-            disabled={downloadingZip}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer transition-all hover:from-violet-500 hover:to-blue-500 disabled:opacity-60"
+          <a
+            href="#/login"
+            onClick={(e) => {
+              e.preventDefault();
+              handleNav('login');
+            }}
+            aria-current={activeView === 'login' ? 'page' : undefined}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer transition-all hover:from-violet-500 hover:to-blue-500"
           >
-            {downloadingZip ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            {signedInName ? (
+              <User className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
+              <LogIn className="h-4 w-4" aria-hidden="true" />
             )}
-            <span className="hidden sm:inline">
-              {downloadingZip ? 'Packaging ZIP' : 'Download ZIP'}
+            <span className="hidden sm:inline max-w-[120px] truncate">
+              {signedInName ? signedInName : 'Sign In'}
             </span>
-            <span className="sm:hidden">{downloadingZip ? 'ZIP...' : 'ZIP'}</span>
-          </button>
+            <span className="sm:hidden">{signedInName ? 'Account' : 'Sign In'}</span>
+          </a>
 
           <button
             type="button"

@@ -28,6 +28,25 @@ export function isAllowedBackendUrl(raw: string): boolean {
   }
 }
 
+export const DEFAULT_BACKEND_URL = 'https://thumbcraft-s17f.onrender.com';
+
+export function resolveBackendUrl(
+  overrideUrl?: string | null,
+  envUrl?: string | null,
+  defaultUrl: string = DEFAULT_BACKEND_URL
+): string {
+  const cleanOverride = normalizeBackendUrl(overrideUrl ?? '');
+  if (cleanOverride && isAllowedBackendUrl(cleanOverride)) {
+    return cleanOverride;
+  }
+  const cleanEnv = normalizeBackendUrl(envUrl ?? '');
+  if (cleanEnv && isAllowedBackendUrl(cleanEnv)) {
+    return cleanEnv;
+  }
+  const cleanDefault = normalizeBackendUrl(defaultUrl);
+  return isAllowedBackendUrl(cleanDefault) ? cleanDefault : '';
+}
+
 export function getPeakBucketTotal(buckets: UsageBucket[]): number {
   if (!buckets.length) return 1;
   return Math.max(1, ...buckets.map((b) => b.total));

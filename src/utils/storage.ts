@@ -185,10 +185,11 @@ export function clearGenerationHistory(): void {
 }
 
 /**
- * Persists only the optional backend server base URL (HTTPS or localhost).
- * Auth tokens, user roles, and administrator permissions are NEVER stored in localStorage.
+ * Persists only an optional developer backend URL override (HTTPS or localhost).
+ * Empty string means "use the default hosted backend URL".
+ * Auth tokens, passwords, user roles, and administrator permissions are NEVER stored in localStorage.
  */
-export function loadBackendUrl(): string {
+export function loadBackendUrlOverride(): string {
   try {
     const raw = window.localStorage.getItem(BACKEND_URL_KEY) ?? '';
     const cleaned = normalizeBackendUrl(raw);
@@ -198,7 +199,7 @@ export function loadBackendUrl(): string {
   }
 }
 
-export function saveBackendUrl(rawUrl: string): string {
+export function saveBackendUrlOverride(rawUrl: string): string {
   const cleaned = normalizeBackendUrl(rawUrl);
   try {
     if (!cleaned) {
@@ -206,7 +207,7 @@ export function saveBackendUrl(rawUrl: string): string {
       return '';
     }
     if (!isAllowedBackendUrl(cleaned)) {
-      return loadBackendUrl();
+      return loadBackendUrlOverride();
     }
     window.localStorage.setItem(BACKEND_URL_KEY, cleaned);
     return cleaned;
@@ -214,4 +215,3 @@ export function saveBackendUrl(rawUrl: string): string {
     return '';
   }
 }
-

@@ -3,14 +3,12 @@ import type { AppView } from '../types';
 interface FooterProps {
   onNavigate: (view: AppView) => void;
   onOpenAiGuide: () => void;
-  onDownloadSource: () => void;
   signedInName?: string | null;
 }
 
 export function Footer({
   onNavigate,
   onOpenAiGuide,
-  onDownloadSource,
   signedInName,
 }: FooterProps) {
   return (
@@ -80,13 +78,6 @@ export function Footer({
             className="hover:text-white cursor-pointer transition-colors"
           >
             AI Backend Guide
-          </button>
-          <button
-            type="button"
-            onClick={onDownloadSource}
-            className="text-violet-300 hover:text-white cursor-pointer transition-colors"
-          >
-            Download Source ZIP
           </button>
         </div>
       </div>

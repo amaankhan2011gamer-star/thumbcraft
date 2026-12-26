@@ -76,17 +76,17 @@ export function ContactView({ backendUrl, onNavigate }: ContactViewProps) {
             <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#3B3B5C] bg-[#151526] px-4 py-3 text-xs leading-relaxed text-[#C8C9DC]">
               <Server className="mt-0.5 h-4 w-4 shrink-0 text-[#818CF8]" />
               <div>
-                <p className="font-medium text-[#F4F4FA]">Static GitHub Pages mode</p>
+                <p className="font-medium text-[#F4F4FA]">Backend unavailable</p>
                 <p className="mt-0.5 text-[#A5A6C0]">
-                  No backend endpoint is connected, so messages are not sent to any server. Connect the optional backend in{' '}
+                  No backend endpoint is currently configured, so messages are not sent to any server. Check server settings in{' '}
                   <button
                     type="button"
                     onClick={() => onNavigate('admin')}
                     className="text-[#A5B4FC] underline underline-offset-2 hover:text-white"
                   >
-                    Admin setup
+                    Admin Dashboard
                   </button>{' '}
-                  to enable inbox delivery, or copy your draft below.
+                  or copy your draft below.
                 </p>
               </div>
             </div>
