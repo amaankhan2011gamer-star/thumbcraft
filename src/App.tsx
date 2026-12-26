@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -6,6 +6,10 @@ import { CreateView } from './components/CreateView';
 import { EditorView } from './components/EditorView';
 import { ProjectsView } from './components/ProjectsView';
 import { PricingView } from './components/PricingView';
+import { AdminDashboardView } from './components/AdminDashboardView';
+import { AuthView } from './components/AuthView';
+import { ContactView } from './components/ContactView';
+import { PrivacyView } from './components/PrivacyView';
 import { ApiIntegrationModal } from './components/ApiIntegrationModal';
 import {
   STUDIO_TEMPLATES,
@@ -14,12 +18,22 @@ import {
   type StudioTemplate,
 } from './data/templates';
 import {
+  fetchMyHistoryRequest,
+  logGenerationRequest,
+  logoutRequest,
+} from './utils/backendClient';
+import {
+  appendGenerationHistory,
+  clearGenerationHistory,
   deleteProjectById,
   loadAiEndpointConfig,
+  loadBackendUrl,
+  loadGenerationHistory,
   loadProjects,
   loadUsage,
   resetUsage,
   saveAiEndpointConfig,
+  saveBackendUrl,
   saveUsage,
   upsertProject,
 } from './utils/storage';
@@ -27,7 +41,9 @@ import { downloadSourceProjectZip } from './utils/zipExporter';
 import type {
   AppView,
   AspectRatio,
+  AuthUser,
   ConceptVariation,
+  GenerationHistoryEntry,
   ThumbnailProject,
   ThumbnailStyle,
   UsageState,
@@ -38,7 +54,16 @@ interface ToastState {
   tone: 'info' | 'error';
 }
 
-const VALID_VIEWS: AppView[] = ['create', 'editor', 'projects', 'pricing'];
+const VALID_VIEWS: AppView[] = [
+  'create',
+  'editor',
+  'projects',
+  'pricing',
+  'admin',
+  'login',
+  'contact',
+  'privacy',
+];
 
 function parseHashView(): AppView {
   const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
@@ -56,9 +81,19 @@ export function App() {
     return saved[0] ?? createProjectFromTemplate(STUDIO_TEMPLATES[0], '16:9');
   });
   const [usage, setUsage] = useState<UsageState>(() => loadUsage());
+  const [localHistory, setLocalHistory] = useState<GenerationHistoryEntry[]>(() =>
+    loadGenerationHistory()
+  );
+  const [remoteHistory, setRemoteHistory] = useState<GenerationHistoryEntry[]>([]);
   const [aiEndpointUrl, setAiEndpointUrl] = useState<string>(
     () => loadAiEndpointConfig().endpointUrl
   );
+
+  // Backend base URL only (HTTPS/localhost). Auth token and role NEVER enter localStorage.
+  const [backendUrl, setBackendUrl] = useState<string>(() => loadBackendUrl());
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+
   const [showAiGuide, setShowAiGuide] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -79,6 +114,37 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  // Load account history from server when signed in
+  useEffect(() => {
+    let active = true;
+    if (!backendUrl || !sessionToken) {
+      setRemoteHistory([]);
+      return;
+    }
+    fetchMyHistoryRequest(backendUrl, sessionToken)
+      .then((res) => {
+        if (active && Array.isArray(res.history)) {
+          setRemoteHistory(res.history);
+        }
+      })
+      .catch(() => {
+        // Keep UI clean; local history remains visible
+      });
+    return () => {
+      active = false;
+    };
+  }, [backendUrl, sessionToken]);
+
+  const combinedHistory = useMemo(() => {
+    const map = new Map<string, GenerationHistoryEntry>();
+    for (const item of [...remoteHistory, ...localHistory]) {
+      map.set(item.id, item);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 120);
+  }, [remoteHistory, localHistory]);
+
   const navigate = (nextView: AppView) => {
     setView(nextView);
     const targetHash = `#/${nextView}`;
@@ -90,6 +156,63 @@ export function App() {
 
   const notify = (message: string, tone: 'info' | 'error' = 'info') => {
     setToast({ message, tone });
+  };
+
+  const handleSaveBackendUrl = useCallback((url: string) => {
+    const saved = saveBackendUrl(url);
+    setBackendUrl(saved);
+    if (!saved) {
+      setSessionToken(null);
+      setCurrentUser(null);
+      setRemoteHistory([]);
+    }
+  }, []);
+
+  const handleAuthSuccess = useCallback((token: string, user: AuthUser) => {
+    setSessionToken(token);
+    setCurrentUser(user);
+    setToast({ message: `Signed in as ${user.name}.`, tone: 'info' });
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    const tokenToRevoke = sessionToken;
+    const urlToRevoke = backendUrl;
+    setSessionToken(null);
+    setCurrentUser(null);
+    setRemoteHistory([]);
+    if (tokenToRevoke && urlToRevoke) {
+      void logoutRequest(urlToRevoke, tokenToRevoke).catch(() => {
+        // Session already cleared from React memory
+      });
+    }
+    setToast({ message: 'Signed out.', tone: 'info' });
+  }, [sessionToken, backendUrl]);
+
+  const handleRecordGeneration = useCallback(
+    (partial: Omit<GenerationHistoryEntry, 'id' | 'createdAt'>) => {
+      const entry: GenerationHistoryEntry = {
+        ...partial,
+        id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now(),
+      };
+      setLocalHistory(appendGenerationHistory(entry));
+      if (backendUrl && sessionToken) {
+        void logGenerationRequest(backendUrl, sessionToken, partial)
+          .then((res) => {
+            setRemoteHistory((prev) => [res.entry, ...prev].slice(0, 100));
+          })
+          .catch(() => {
+            // Keep local history intact if backend temporarily unreachable
+          });
+      }
+    },
+    [backendUrl, sessionToken]
+  );
+
+  const handleClearHistory = () => {
+    clearGenerationHistory();
+    setLocalHistory([]);
+    notify('Cleared local browser generation history.');
   };
 
   const handleConceptConsumed = () => {
@@ -105,6 +228,13 @@ export function App() {
       const next = { ...prev, exportsUsed: prev.exportsUsed + 1 };
       saveUsage(next);
       return next;
+    });
+    handleRecordGeneration({
+      prompt: activeProject.title,
+      style: activeProject.style,
+      aspectRatio: activeProject.aspectRatio,
+      status: 'success',
+      source: 'export',
     });
   };
 
@@ -162,7 +292,7 @@ export function App() {
     setDownloadingZip(true);
     try {
       await downloadSourceProjectZip();
-      notify('Downloaded thumbcraft-github-pages.zip (ready to push to GitHub).');
+      notify('Downloaded thumbcraft-github-pages.zip (frontend + optional backend).');
     } catch {
       notify('Could not package the ZIP archive in this browser.', 'error');
     } finally {
@@ -177,6 +307,7 @@ export function App() {
         onNavigate={navigate}
         onDownloadSource={handleDownloadSource}
         downloadingZip={downloadingZip}
+        signedInName={currentUser?.name ?? null}
       />
 
       <main className="flex-1">
@@ -185,6 +316,7 @@ export function App() {
             usage={usage}
             aiEndpointUrl={aiEndpointUrl}
             onConceptConsumed={handleConceptConsumed}
+            onRecordGeneration={handleRecordGeneration}
             onOpenTemplate={handleOpenTemplate}
             onOpenConcept={handleOpenConcept}
             onGoPricing={() => navigate('pricing')}
@@ -204,6 +336,8 @@ export function App() {
         {view === 'projects' && (
           <ProjectsView
             projects={projects}
+            history={combinedHistory}
+            onClearHistory={handleClearHistory}
             onOpenProject={(p) => {
               setActiveProject(p);
               navigate('editor');
@@ -222,12 +356,42 @@ export function App() {
             onOpenAiGuide={() => setShowAiGuide(true)}
           />
         )}
+        {view === 'admin' && (
+          <AdminDashboardView
+            backendUrl={backendUrl}
+            onSaveBackendUrl={handleSaveBackendUrl}
+            sessionToken={sessionToken}
+            currentUser={currentUser}
+            onAuthSuccess={handleAuthSuccess}
+            onLogout={handleLogout}
+            onNavigate={(target) => navigate(target)}
+          />
+        )}
+        {view === 'login' && (
+          <AuthView
+            backendUrl={backendUrl}
+            currentUser={currentUser}
+            onAuthSuccess={handleAuthSuccess}
+            onLogout={handleLogout}
+            onNavigate={(target) => navigate(target)}
+          />
+        )}
+        {view === 'contact' && (
+          <ContactView
+            backendUrl={backendUrl}
+            onNavigate={(target) => navigate(target)}
+          />
+        )}
+        {view === 'privacy' && (
+          <PrivacyView onNavigate={(target) => navigate(target)} />
+        )}
       </main>
 
       <Footer
         onNavigate={navigate}
         onOpenAiGuide={() => setShowAiGuide(true)}
         onDownloadSource={handleDownloadSource}
+        signedInName={currentUser?.name ?? null}
       />
 
       {showAiGuide && (
