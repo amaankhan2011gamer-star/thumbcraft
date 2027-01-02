@@ -1,3 +1,5 @@
+import { completeRedirect } from './utils/firebaseAuth';
+import { fetchMeRequest } from './utils/backendClient';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { Header } from './components/Header';
@@ -185,6 +187,15 @@ export function App() {
     setCurrentUser(user);
     setToast({ message: `Signed in as ${user.name}.`, tone: 'info' });
   }, []);
+
+  useEffect(() => {
+    if (!backendUrl) return;
+    completeRedirect()
+      .then(async (token) => {
+        if (token) handleAuthSuccess(token, (await fetchMeRequest(backendUrl, token)).user);
+      })
+      .catch((err) => setToast({ message: err instanceof Error ? err.message : 'Sign-in failed.', tone: 'error' }));
+  }, [backendUrl, handleAuthSuccess]);
 
   const handleLogout = useCallback(() => {
     const tokenToRevoke = sessionToken;
