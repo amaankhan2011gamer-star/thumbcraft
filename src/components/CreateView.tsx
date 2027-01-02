@@ -387,7 +387,7 @@ export function CreateView({
                     Drop PNG, JPEG, or WebP, or click to browse
                   </p>
                 </div>
-                <p className="mt-0.5 text-[11px] text-[#7D7D99]">Stays local in your browser · Max 6 MB</p>
+                <p className="mt-0.5 text-[11px] text-[#7D7D99]">Sent to Google Gemini when you generate · Max 6 MB</p>
               </div>
             )}
           </div>
