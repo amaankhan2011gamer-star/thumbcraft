@@ -92,7 +92,7 @@ export function App() {
   // Optional dev backend override only (HTTPS/localhost). Auth token and role NEVER enter localStorage.
   const [backendOverride, setBackendOverride] = useState<string>(() => loadBackendUrlOverride());
   const backendUrl = useMemo(
-    () => resolveBackendUrl(backendOverride, import.meta.env.VITE_BACKEND_URL),
+    () => resolveBackendUrl(backendOverride, import.meta.env.VITE_BACKEND_URL, window.location.origin),
     [backendOverride]
   );
   const isDefaultBackend = !backendOverride;
@@ -165,7 +165,7 @@ export function App() {
   const handleSaveBackendUrl = useCallback(
     (url: string) => {
       const savedOverride = saveBackendUrlOverride(url);
-      const nextResolved = resolveBackendUrl(savedOverride, import.meta.env.VITE_BACKEND_URL);
+      const nextResolved = resolveBackendUrl(savedOverride, import.meta.env.VITE_BACKEND_URL, window.location.origin);
       setBackendOverride(savedOverride);
       if (nextResolved !== backendUrl) {
         setSessionToken(null);
