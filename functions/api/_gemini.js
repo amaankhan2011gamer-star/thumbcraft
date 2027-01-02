@@ -8,6 +8,13 @@ export async function readRequest({ request, env }) {
   if (!env.GEMINI_API_KEY) return { fail: reply({ error: 'GEMINI_API_KEY is not set in Cloudflare.' }, 503) };
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) return { fail: reply({ error: 'Origin not allowed.' }, 403) };
+  // Only signed-in users may spend the AI allowance: ask the account server who this is.
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth.startsWith('Bearer ')) return { fail: reply({ error: 'Sign in first.' }, 401) };
+  const accounts = env.BACKEND_URL || 'https://thumbcraft-s17f.onrender.com';
+  const me = await fetch(`${accounts}/api/auth/me`, { headers: { Authorization: auth } }).catch(() => null);
+  if (!me || me.status >= 500) return { fail: reply({ error: 'The sign-in server is not responding. Try again in a minute.' }, 503) };
+  if (!me.ok) return { fail: reply({ error: 'Your session ended. Sign in again.' }, 401) };
   const body = await request.json().catch(() => null);
   const prompt = String(body?.prompt || '').trim().slice(0, 2000);
   if (prompt.length < 3) return { fail: reply({ error: 'Describe your video first.' }, 400) };
