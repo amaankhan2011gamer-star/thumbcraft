@@ -1,35 +1,52 @@
-// Firebase Authentication through its REST API, so no extra package is needed.
-// This web key only identifies the project; it is meant to be public.
-const API_KEY = 'AIzaSyAzLAXUqfa0oT09lk2oGEEDofBadv900DE';
+// Firebase Authentication. These web settings are meant to be public.
+import { initializeApp } from 'firebase/app';
+import {
+  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, createUserWithEmailAndPassword,
+  getAuth, signInWithEmailAndPassword, signInWithPopup, updateProfile, type UserCredential,
+} from 'firebase/auth';
+
+const auth = getAuth(initializeApp({
+  apiKey: 'AIzaSyAzLAXUqfa0oT09lk2oGEEDofBadv900DE',
+  authDomain: 'thumbcraft-amaankhan.firebaseapp.com',
+  projectId: 'thumbcraft-amaankhan',
+  appId: '1:731183287885:web:cb5ca9481b4ddca27b9604',
+}));
 
 const MESSAGES: Record<string, string> = {
-  EMAIL_EXISTS: 'This email is already registered. Sign in instead.',
-  INVALID_LOGIN_CREDENTIALS: 'Invalid email or password.',
-  OPERATION_NOT_ALLOWED: 'Turn on Email/Password sign-in in the Firebase console.',
-  TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many attempts. Try again later.',
-  USER_DISABLED: 'This account is disabled.',
+  'auth/email-already-in-use': 'This email is already registered. Sign in instead.',
+  'auth/invalid-credential': 'Invalid email or password.',
+  'auth/operation-not-allowed': 'This sign-in method is not turned on in Firebase.',
+  'auth/unauthorized-domain': 'Add this website to Firebase authorized domains.',
+  'auth/account-exists-with-different-credential': 'This email uses another sign-in method. Use that one.',
+  'auth/popup-blocked': 'Allow pop-ups for this site and try again.',
+  'auth/popup-closed-by-user': 'Sign-in window was closed.',
 };
 
-async function call(action: string, body: object): Promise<{ idToken: string }> {
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${action}?key=${API_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    const code = String(data?.error?.message || '').split(' ')[0];
-    throw new Error(MESSAGES[code] || data?.error?.message || 'Sign-in failed.');
+async function token(pending: Promise<UserCredential>): Promise<string> {
+  try {
+    return await (await pending).user.getIdToken();
+  } catch (error) {
+    const code = (error as { code?: string }).code || '';
+    throw new Error(MESSAGES[code] || (error as Error).message);
   }
-  return data;
 }
 
-export async function firebaseSignIn(email: string, password: string): Promise<string> {
-  return (await call('signInWithPassword', { email, password, returnSecureToken: true })).idToken;
+export const PROVIDERS = ['Google', 'GitHub', 'Apple'] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+
+export function firebaseProvider(name: ProviderName): Promise<string> {
+  const provider = name === 'Google' ? new GoogleAuthProvider()
+    : name === 'GitHub' ? new GithubAuthProvider() : new OAuthProvider('apple.com');
+  return token(signInWithPopup(auth, provider));
 }
 
-export async function firebaseRegister(name: string, email: string, password: string): Promise<string> {
-  const { idToken } = await call('signUp', { email, password, returnSecureToken: true });
-  await call('update', { idToken, displayName: name });
-  return idToken;
+export const firebaseSignIn = (email: string, password: string) =>
+  token(signInWithEmailAndPassword(auth, email, password));
+
+export function firebaseRegister(name: string, email: string, password: string): Promise<string> {
+  return token(createUserWithEmailAndPassword(auth, email, password).then(async (result) => {
+    await updateProfile(result.user, { displayName: name });
+    await result.user.getIdToken(true);
+    return result;
+  }));
 }
