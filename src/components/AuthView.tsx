@@ -1,3 +1,5 @@
+import { PROVIDERS, firebaseProvider, type ProviderName } from '../utils/firebaseAuth';
+import { fetchMeRequest } from '../utils/backendClient';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -63,6 +65,16 @@ export function AuthView({
   useEffect(() => {
     void checkHealth();
   }, [checkHealth]);
+
+  const handleProvider = async (name: ProviderName) => {
+    if (!backendUrl) return;
+    try {
+      const token = await firebaseProvider(name);
+      onAuthSuccess(token, (await fetchMeRequest(backendUrl, token)).user);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Sign-in failed.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,6 +234,19 @@ export function AuthView({
             </button>
           </div>
         )}
+
+        <div className="mb-4 grid gap-2">
+          {PROVIDERS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => handleProvider(name)}
+              className="min-h-[42px] rounded-lg border border-[#2A2A44] text-sm font-semibold text-white cursor-pointer hover:border-violet-500"
+            >
+              Continue with {name}
+            </button>
+          ))}
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
