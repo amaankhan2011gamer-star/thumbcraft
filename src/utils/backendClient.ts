@@ -1,3 +1,4 @@
+import { firebaseRegister, firebaseSignIn } from './firebaseAuth';
 import type {
   AdminOverview,
   AdminUserRecord,
@@ -68,27 +69,23 @@ export function fetchBackendHealth(baseUrl: string): Promise<BackendHealth> {
   return requestJson<BackendHealth>(baseUrl, '/api/health');
 }
 
-export function loginRequest(
+export async function loginRequest(
   baseUrl: string,
   email: string,
   password: string
 ): Promise<{ token: string; user: AuthUser }> {
-  return requestJson(baseUrl, '/api/auth/login', {
-    method: 'POST',
-    body: { email, password },
-  });
+  const token = await firebaseSignIn(email, password);
+  return { token, ...(await fetchMeRequest(baseUrl, token)) };
 }
 
-export function registerRequest(
+export async function registerRequest(
   baseUrl: string,
   name: string,
   email: string,
   password: string
 ): Promise<{ token: string; user: AuthUser }> {
-  return requestJson(baseUrl, '/api/auth/register', {
-    method: 'POST',
-    body: { name, email, password },
-  });
+  const token = await firebaseRegister(name, email, password);
+  return { token, ...(await fetchMeRequest(baseUrl, token)) };
 }
 
 export function setupInitialAdminRequest(
