@@ -9,8 +9,19 @@ export async function onRequestPost(context) {
 ${input.parts.length ? 'Base them on the attached image.' : ''}
 Each object has: title, headline (2-4 words), subline, badgeText (short, uppercase), primaryColor, secondaryColor, textColor, accentColor (all #RRGGBB), compositionNote, visualPrompt (describes the background picture only, no words in it), layoutPreset (one of ${LAYOUTS.join(', ')}, each used once).`;
   try {
-    const parts = await gemini(context.env, context.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
-      [{ text }, ...input.parts], { responseMimeType: 'application/json' });
+    // If one model is busy or out of quota, try the next.
+    const models = [context.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    let parts;
+    let lastError;
+    for (const model of models) {
+      try {
+        parts = await gemini(context.env, model, [{ text }, ...input.parts], { responseMimeType: 'application/json' });
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!parts) throw lastError;
     const list = JSON.parse(parts.map((p) => p.text || '').join(''));
     if (!Array.isArray(list) || !list.length) throw new Error('Gemini returned no concepts.');
     const concepts = list.slice(0, 3).map((c, i) => ({
