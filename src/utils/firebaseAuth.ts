@@ -2,12 +2,18 @@
 import { initializeApp } from 'firebase/app';
 import {
   GithubAuthProvider, GoogleAuthProvider, OAuthProvider, createUserWithEmailAndPassword,
-  getAuth, signInWithEmailAndPassword, signInWithPopup, updateProfile, type UserCredential,
+  getAuth, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, updateProfile, type UserCredential,
 } from 'firebase/auth';
+
+// Phones block pop-ups, so they redirect. Sign-in pages are served from this site (see worker), on all devices,
+// because GitHub accepts only one callback address.
+const isMobile = typeof window !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
 
 const auth = getAuth(initializeApp({
   apiKey: 'AIzaSyAzLAXUqfa0oT09lk2oGEEDofBadv900DE',
-  authDomain: 'thumbcraft-amaankhan.firebaseapp.com',
+  authDomain: typeof window !== 'undefined' && window.location.protocol === 'https:' ? window.location.host : 'thumbcraft-amaankhan.firebaseapp.com',
   projectId: 'thumbcraft-amaankhan',
   appId: '1:731183287885:web:cb5ca9481b4ddca27b9604',
 }));
@@ -37,7 +43,17 @@ export type ProviderName = (typeof PROVIDERS)[number];
 export function firebaseProvider(name: ProviderName): Promise<string> {
   const provider = name === 'Google' ? new GoogleAuthProvider()
     : name === 'GitHub' ? new GithubAuthProvider() : new OAuthProvider('apple.com');
+  if (isMobile) {
+    // The page leaves for the provider; completeRedirect() finishes when it comes back.
+    return signInWithRedirect(auth, provider).then(() => new Promise<string>(() => {}));
+  }
   return token(signInWithPopup(auth, provider));
+}
+
+/** Returns the ID token after a redirect sign-in, or null on a normal page load. */
+export async function completeRedirect(): Promise<string | null> {
+  const result = await getRedirectResult(auth);
+  return result ? result.user.getIdToken() : null;
 }
 
 export const firebaseSignIn = (email: string, password: string) =>
