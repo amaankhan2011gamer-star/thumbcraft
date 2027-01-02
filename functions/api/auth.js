@@ -15,10 +15,10 @@ export async function verifyUser(request, env) {
   if (!account || account.disabled) return null;
   return {
     id: account.localId,
-    name: account.displayName || account.email.split('@')[0],
-    email: account.email,
-    // Only the account whose Firebase User UID you saved as ADMIN_UID is admin.
-    role: env.ADMIN_UID && account.localId === env.ADMIN_UID ? 'admin' : 'user',
+    name: account.displayName || account.email?.split('@')[0] || 'Creator',
+    email: account.email || '',
+    // Admin is a Firebase custom claim that only the project owner can set.
+    role: JSON.parse(account.customAttributes || '{}').admin === true ? 'admin' : 'user',
     status: 'active',
     createdAt: new Date(Number(account.createdAt)).toISOString(),
   };
