@@ -183,7 +183,6 @@ export function CreateView({
         prompt: `${prompt.trim()}. ${concept.visualPrompt}`,
         style,
         aspectRatio,
-        referenceImageBase64: refFile?.dataUrl,
       });
       if (!image) throw new Error('Gemini returned no image.');
       onOpenConcept(concept, style, aspectRatio, image);
