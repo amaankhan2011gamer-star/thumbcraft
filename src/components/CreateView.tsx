@@ -19,7 +19,6 @@ import {
 } from '../data/templates';
 import { FREE_TIER_LIMITS } from '../config/plans';
 import { canConsumeConcept, getExportDimensions } from '../utils/canvasMath';
-import { generateLocalConcepts } from '../utils/conceptEngine';
 import type {
   AspectRatio,
   ConceptVariation,
@@ -82,6 +81,7 @@ export function CreateView({
   const [error, setError] = useState('');
   const [concepts, setConcepts] = useState<ConceptVariation[]>([]);
   const [sourceMode, setSourceMode] = useState<'local' | 'proxy'>('local');
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -138,64 +138,56 @@ export function CreateView({
     setGenerating(true);
 
     try {
-      // Optional user-hosted HTTPS proxy (never contains secrets in frontend)
-      if (aiEndpointUrl.trim()) {
-        const res = await fetch(aiEndpointUrl.trim(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: trimmed,
-            style,
-            aspectRatio,
-            referenceImageBase64: refFile ? refFile.dataUrl : undefined,
-          }),
-        });
-        const data = (await res.json()) as { concepts?: ConceptVariation[]; error?: string };
-        if (!res.ok || !Array.isArray(data.concepts) || data.concepts.length === 0) {
-          throw new Error(data.error || 'Proxy did not return concept variations.');
-        }
-        setConcepts(data.concepts);
-        setSourceMode('proxy');
-        onConceptConsumed();
-        onRecordGeneration?.({
-          prompt: trimmed,
-          style,
-          aspectRatio,
-          status: 'success',
-          source: 'proxy',
-        });
-        return;
-      }
-
-      // Built-in zero-API-key client-side concept blueprint generator
-      await new Promise((resolve) => window.setTimeout(resolve, 260));
-      const generated = generateLocalConcepts(trimmed, style, aspectRatio);
-      setConcepts(generated);
-      setSourceMode('local');
-      onConceptConsumed();
-      onRecordGeneration?.({
+      const data = await callGemini<{ concepts?: ConceptVariation[] }>(conceptsUrl, {
         prompt: trimmed,
         style,
         aspectRatio,
-        status: 'success',
-        source: 'local',
+        referenceImageBase64: refFile?.dataUrl,
       });
-    } catch {
-      // Gracefully fall back to built-in concept blueprints while informing the user
-      onRecordGeneration?.({
-        prompt: trimmed,
-        style,
-        aspectRatio,
-        status: 'failed',
-        source: 'proxy',
-      });
-      const fallback = generateLocalConcepts(trimmed, style, aspectRatio);
-      setConcepts(fallback);
-      setSourceMode('local');
+      if (!data.concepts?.length) throw new Error('Gemini returned no concepts.');
+      setConcepts(data.concepts);
+      setSourceMode('proxy');
       onConceptConsumed();
-      onNotify('Custom AI proxy unreachable; generated built-in concept blueprints instead.', 'error');
+      onRecordGeneration?.({ prompt: trimmed, style, aspectRatio, status: 'success', source: 'proxy' });
+    } catch (err) {
+      onRecordGeneration?.({ prompt: trimmed, style, aspectRatio, status: 'failed', source: 'proxy' });
+      setError(err instanceof Error ? err.message : 'Generation failed.');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const conceptsUrl = aiEndpointUrl.trim() || '/api/concepts';
+
+  const callGemini = async <T,>(url: string, body: unknown): Promise<T> => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new Error(data.error || `Gemini request failed (${res.status}).`);
+    return data;
+  };
+
+  const handleOpenWithImage = async (concept: ConceptVariation) => {
+    setError('');
+    setOpeningId(concept.id);
+    try {
+      const { image } = await callGemini<{ image?: string }>(conceptsUrl.replace(/concepts$/, 'image'), {
+        prompt: `${prompt.trim()}. ${concept.visualPrompt}`,
+        style,
+        aspectRatio,
+        referenceImageBase64: refFile?.dataUrl,
+      });
+      if (!image) throw new Error('Gemini returned no image.');
+      onOpenConcept(concept, style, aspectRatio, image);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Image generation failed.';
+      setError(message);
+      onNotify(message, 'error');
+    } finally {
+      setOpeningId(null);
     }
   };
 
@@ -221,7 +213,7 @@ export function CreateView({
             Design YouTube thumbnails people actually click.
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#A1A1BD]">
-            Generate tailored thumbnail blueprints right in your browser, upload your own photography, customize every text and shape layer, and export crisp PNG or JPG files—no backend or API key required.
+            Generate thumbnail ideas and artwork with Gemini, upload your own photography, customize every text and shape layer, and export crisp PNG or JPG files.
           </p>
         </div>
 
@@ -473,7 +465,7 @@ export function CreateView({
                   Concept Blueprints
                 </h2>
                 <span className="text-xs text-[#8D8DA8]">
-                  {style} · {aspectRatio} · {sourceMode === 'proxy' ? 'Live proxy' : 'Built-in generator'}
+                  {style} · {aspectRatio} · {sourceMode === 'proxy' ? 'Made with Gemini' : 'Built-in generator'}
                 </span>
               </div>
 
@@ -560,12 +552,11 @@ export function CreateView({
 
                           <button
                             type="button"
-                            onClick={() =>
-                              onOpenConcept(c, style, aspectRatio, refFile?.dataUrl)
-                            }
+                            disabled={openingId !== null}
+                            onClick={() => handleOpenWithImage(c)}
                             className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-xs font-semibold text-white cursor-pointer hover:from-violet-500 hover:to-blue-500 transition-all"
                           >
-                            <span>Open in Editor</span>
+                            <span>{openingId === c.id ? 'Creating image…' : 'Create image and edit'}</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
