@@ -30,6 +30,8 @@ import type {
 interface CreateViewProps {
   usage: UsageState;
   aiEndpointUrl: string;
+  sessionToken: string | null;
+  onSignIn: () => void;
   onConceptConsumed: () => void;
   onRecordGeneration?: (entry: Omit<GenerationHistoryEntry, 'id' | 'createdAt'>) => void;
   onOpenTemplate: (template: StudioTemplate, ratio: AspectRatio) => void;
@@ -59,6 +61,8 @@ const QUICK_PROMPTS = [
 export function CreateView({
   usage,
   aiEndpointUrl,
+  sessionToken,
+  onSignIn,
   onConceptConsumed,
   onRecordGeneration,
   onOpenTemplate,
@@ -122,6 +126,10 @@ export function CreateView({
   };
 
   const handleGenerateConcepts = async () => {
+    if (!sessionToken) {
+      setError('Sign in first to generate concepts.');
+      return;
+    }
     const trimmed = prompt.trim();
     if (trimmed.length < 3) {
       setError('Describe your video or thumbnail idea (at least 3 characters).');
@@ -162,7 +170,7 @@ export function CreateView({
   const callGemini = async <T,>(url: string, body: unknown): Promise<T> => {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
       body: JSON.stringify(body),
     });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -395,6 +403,16 @@ export function CreateView({
               </div>
             )}
           </div>
+
+          {!sessionToken && error.startsWith('Sign in') && (
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="mt-3 w-full min-h-[40px] rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white cursor-pointer hover:bg-violet-500"
+            >
+              Sign in
+            </button>
+          )}
 
           {error && (
             <div
