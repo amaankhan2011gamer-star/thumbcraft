@@ -172,6 +172,11 @@ export function CreateView({
 
   const handleOpenWithImage = async (concept: ConceptVariation) => {
     setError('');
+    // An uploaded photo is used directly as the background.
+    if (refFile) {
+      onOpenConcept(concept, style, aspectRatio, refFile.dataUrl);
+      return;
+    }
     setOpeningId(concept.id);
     try {
       const { image } = await callGemini<{ image?: string }>(conceptsUrl.replace(/concepts$/, 'image'), {
@@ -387,7 +392,7 @@ export function CreateView({
                     Drop PNG, JPEG, or WebP, or click to browse
                   </p>
                 </div>
-                <p className="mt-0.5 text-[11px] text-[#7D7D99]">Sent to Google Gemini when you generate · Max 6 MB</p>
+                <p className="mt-0.5 text-[11px] text-[#7D7D99]">Sent to Google Gemini for ideas · Max 6 MB</p>
               </div>
             )}
           </div>
@@ -556,7 +561,7 @@ export function CreateView({
                             onClick={() => handleOpenWithImage(c)}
                             className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-xs font-semibold text-white cursor-pointer hover:from-violet-500 hover:to-blue-500 transition-all"
                           >
-                            <span>{openingId === c.id ? 'Creating image…' : 'Create image and edit'}</span>
+                            <span>{openingId === c.id ? 'Creating image…' : 'Open in Editor'}</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
