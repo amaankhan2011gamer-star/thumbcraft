@@ -313,6 +313,8 @@ export function App() {
           <CreateView
             usage={usage}
             aiEndpointUrl={aiEndpointUrl}
+            sessionToken={sessionToken}
+            onSignIn={() => navigate('login')}
             onConceptConsumed={handleConceptConsumed}
             onRecordGeneration={handleRecordGeneration}
             onOpenTemplate={handleOpenTemplate}
